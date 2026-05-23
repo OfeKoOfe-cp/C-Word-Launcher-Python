@@ -25,3 +25,23 @@ Launcher do modowanego Among Us. Kopie gre, wypakowuje mody i odpalasz jednym kl
 - **TownOfUsMira** 
 
 ## By — OfeKoOfe
+
+## FAQ
+
+**Czy stracę save'y/przebieg gry?**
+Nie. Savesy trzyma Among Us w `%AppData%\..\LocalLow\Innersloth\Among Us`, a nie w folderze gry.
+
+**Mam błąd "Nie udało się pobrać"**
+Sprawdź czy masz internet. Jesli repo jest prywatne, potrzebujesz tokena GitHub.
+
+**Antywirus blokuje .exe**
+To znany problem z PyInstaller — fałszywy alarm. Dodaj .exe do wyjątków.
+
+**Jak odinstalować mody?**
+Usuń folder który wybrałeś jako docelowy i uruchom Among Us normalnie ze Steam/Epic.
+
+**Nie mam .7z w folderze, co robić?**
+Kliknij **"Pobierz z GitHub"** — sciagnie automatycznie.
+
+**Mam pytanie/problem**
+Zgłoś na GitHub Issues.
