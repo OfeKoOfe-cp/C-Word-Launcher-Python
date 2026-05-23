@@ -9,9 +9,6 @@ bg_code.py
 convert_bg.py
 make_bg_module.py
 bg_embed.txt
-*.7z
-*.zip
-*.rar
 *.ico
 image.png
 background.png
