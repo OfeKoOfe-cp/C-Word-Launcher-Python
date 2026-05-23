@@ -386,6 +386,9 @@ class CWordLauncher:
             game_folder = self.game_folder_var.get()
             modded_folder = self.modded_folder_var.get()
             
+            os.makedirs(modded_folder, exist_ok=True)
+            self.clear_directory(modded_folder)
+            
             self.root.after(0, lambda: self.status_var.set("Kopiuje gre, nie spierdalaj..."))
             self.copy_game_files(game_folder, modded_folder)
             
@@ -407,6 +410,7 @@ class CWordLauncher:
     def _install_mods_thread(self, game_folder, mod_file, modded_folder):
         try:
             os.makedirs(modded_folder, exist_ok=True)
+            self.clear_directory(modded_folder)
             
             self.root.after(0, lambda: self.status_var.set("Kopiuje gre, nie spierdalaj..."))
             self.copy_game_files(game_folder, modded_folder)
@@ -421,6 +425,14 @@ class CWordLauncher:
             self.root.after(0, self.install_complete)
         except Exception as e:
             self.root.after(0, lambda: self.install_error(str(e)))
+    
+    def clear_directory(self, folder):
+        for item in os.listdir(folder):
+            path = os.path.join(folder, item)
+            if os.path.isdir(path):
+                shutil.rmtree(path)
+            else:
+                os.remove(path)
     
     def copy_game_files(self, src, dst):
         for item in os.listdir(src):
