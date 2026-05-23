@@ -13,3 +13,9 @@
 ## Aktualizacja
 
 Wrzuc nowa paczke `.7z` do folderu z launcherem, wlacz launcher, kliknij **"Aktualizuj mody"**.
+
+## Lista modow
+
+- AUnlocker
+- DraftModeTOUM
+- TownOfUsMira
