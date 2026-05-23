@@ -1,4 +1,4 @@
-<img width="1408" height="768" alt="CwordLauncherICO" src="https://github.com/user-attachments/assets/f07e1315-ed77-499e-a6aa-ab7d15643188" />
+
 
 
 <img width="118" height="88" alt="ezgif com-animated-gif-maker" src="https://github.com/user-attachments/assets/a54f44c7-8ad5-43cb-8a79-10373202da95" />
