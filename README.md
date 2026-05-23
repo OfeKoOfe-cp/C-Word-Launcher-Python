@@ -1,3 +1,4 @@
+<img width="1408" height="320" alt="CwordLauncherICO" src="https://github.com/user-attachments/assets/3250cf44-9bb0-4214-90a4-3fc1d81fd88a" />
 
 
 
