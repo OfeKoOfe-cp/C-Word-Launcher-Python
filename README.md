@@ -17,7 +17,7 @@ Launcher do modowanego Among Us. Nie pierdol sie z recznym instalowaniem.
 1. Kliknij **"Pobierz z GitHub"** — sciagnie najnowsze paczki
 2. Kliknij **"AKTUALIZUJ MODY"** — wyczysci stary folder i zrobi swieza kopie z modami
 
-## Lista modów
+## Lista modow
 
 - **AUnlocker** 
 - **DraftModeTOUM** 
