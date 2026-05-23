@@ -12,7 +12,8 @@
 
 ## Aktualizacja
 
-Wrzuc nowa paczke `.7z` do folderu z launcherem, wlacz launcher, kliknij **"Aktualizuj mody"**.
+1. Kliknij **"Pobierz z GitHub"**
+2. Wybierz wersje Steam/Epic i kliknij **"Aktualizuj Mody"**
 
 ## Lista modow
 
