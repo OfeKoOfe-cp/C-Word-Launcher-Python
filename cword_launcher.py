@@ -45,8 +45,17 @@ class CWordLauncher:
         self.config = self.load_config()
         self.detected_archives = self.detect_archives()
         self.mod_frame = None
+        self.detected_games = []
         self.setup_ui()
         
+    def on_game_folder_selected(self, event):
+        self.config["game_folder"] = self.game_folder_var.get()
+        self.save_config()
+    
+    def on_game_folder_typed(self, event):
+        self.config["game_folder"] = self.game_folder_var.get()
+        self.save_config()
+    
     def load_config(self):
         if os.path.exists(CONFIG_FILE):
             with open(CONFIG_FILE, 'r') as f:
@@ -77,9 +86,33 @@ class CWordLauncher:
                            fg="#6c7086", bg=self.bg_color)
         subtitle.pack(pady=(0, 20))
         
-        self.create_path_section(self.main_frame, "Folder gry Among Us:", 
-                                self.game_folder_var if hasattr(self, 'game_folder_var') else None,
-                                self.browse_game_folder, 0, self.detect_among_us)
+        game_frame = tk.Frame(self.main_frame, bg=self.bg_color)
+        game_frame.pack(fill=tk.X, pady=8)
+        
+        game_label = tk.Label(game_frame, text="Folder gry Among Us:", font=("Segoe UI", 10), 
+                             fg=self.fg_color, bg=self.bg_color, width=20, anchor=tk.W)
+        game_label.pack(side=tk.LEFT)
+        
+        game_entry_frame = tk.Frame(game_frame, bg=self.button_color, relief=tk.FLAT)
+        game_entry_frame.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=10)
+        
+        self.game_folder_var = tk.StringVar(value=self.config.get("game_folder", ""))
+        self.game_folder_combo = ttk.Combobox(game_entry_frame, textvariable=self.game_folder_var,
+                                              values=[], state="normal",
+                                              font=("Segoe UI", 9))
+        self.game_folder_combo.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=5, pady=3)
+        self.game_folder_combo.bind('<<ComboboxSelected>>', self.on_game_folder_selected)
+        self.game_folder_combo.bind('<KeyRelease>', self.on_game_folder_typed)
+        
+        detect_btn = tk.Button(game_entry_frame, text="Wykryj", font=("Segoe UI", 9), 
+                              bg=self.accent_color, fg=self.bg_color, relief=tk.FLAT,
+                              activebackground=self.button_hover, command=self.detect_among_us)
+        detect_btn.pack(side=tk.RIGHT, padx=2, pady=2)
+        
+        browse_game_btn = tk.Button(game_entry_frame, text="...", font=("Segoe UI", 9), 
+                                   bg=self.button_color, fg=self.fg_color, relief=tk.FLAT,
+                                   activebackground=self.button_hover, command=self.browse_game_folder)
+        browse_game_btn.pack(side=tk.RIGHT, padx=2, pady=2)
         
         self.mod_frame = self.create_mod_section(self.main_frame)
         
@@ -224,6 +257,7 @@ class CWordLauncher:
             self.save_config()
     
     def detect_among_us(self):
+        found = []
         common_paths = [
             r"C:\Program Files (x86)\Steam\steamapps\common\Among Us",
             r"C:\Program Files\Epic Games\AmongUs",
@@ -240,13 +274,29 @@ class CWordLauncher:
         
         for path in common_paths:
             if os.path.exists(path) and os.path.exists(os.path.join(path, "Among Us.exe")):
-                self.game_folder_var.set(path)
-                self.config["game_folder"] = path
-                self.save_config()
-                self.status_var.set(f"Znalazłem grę: {path}")
-                return
+                found.append(path)
         
-        messagebox.showinfo("Nie znaleziono", "Nie znalazłem gry, wskaż folder ręcznie, ślepy jesteś?")
+        if not found:
+            messagebox.showinfo("Nie znaleziono", "Nie znalazłem gry, wskaż folder ręcznie, ślepy jesteś?")
+            return
+        
+        found = list(dict.fromkeys(found))
+        self.detected_games = found
+        self.game_folder_combo["values"] = found
+        
+        if len(found) == 1:
+            self.game_folder_var.set(found[0])
+            self.config["game_folder"] = found[0]
+            self.save_config()
+            self.status_var.set(f"Znalazłem grę: {found[0]}")
+        else:
+            current = self.game_folder_var.get()
+            if not current or current not in found:
+                self.game_folder_var.set(found[0])
+                self.config["game_folder"] = found[0]
+                self.save_config()
+            labels = [f"{i+1}. {os.path.basename(os.path.dirname(p))} - {p}" for i, p in enumerate(found)]
+            self.status_var.set(f"Znaleziono {len(found)} instalacje: wybierz z listy")
     
     def browse_mod_file(self):
         file = filedialog.askopenfilename(title="Wybierz plik moda", 
