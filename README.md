@@ -1,3 +1,4 @@
+<img width="118" height="88" alt="ezgif com-animated-gif-maker" src="https://github.com/user-attachments/assets/1041e011-215c-4041-9a69-a2befd6bd42c" />
 # C-Word Launcher
 
 Launcher do modowanego Among Us. Nie pierdol sie z recznym instalowaniem.
