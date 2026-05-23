@@ -10,8 +10,13 @@ import threading
 from pathlib import Path
 import glob
 import sys
+import urllib.request
+import urllib.error
+import ssl
+import traceback
 
 CONFIG_FILE = "launcher_config.json"
+GITHUB_REPO = "OfeKoOfe-cp/c-word-launcher"
 
 def get_launcher_dir():
     if getattr(sys, 'frozen', False):
@@ -39,6 +44,7 @@ class CWordLauncher:
         
         self.config = self.load_config()
         self.detected_archives = self.detect_archives()
+        self.mod_frame = None
         self.setup_ui()
         
     def load_config(self):
@@ -58,30 +64,30 @@ class CWordLauncher:
         return sorted(archives)
     
     def setup_ui(self):
-        main_frame = tk.Frame(self.root, bg=self.bg_color, padx=30, pady=20)
-        main_frame.pack(fill=tk.BOTH, expand=True)
+        self.main_frame = tk.Frame(self.root, bg=self.bg_color, padx=30, pady=20)
+        self.main_frame.pack(fill=tk.BOTH, expand=True)
         
-        title_label = tk.Label(main_frame, text="C-WORD LAUNCHER", 
+        title_label = tk.Label(self.main_frame, text="C-WORD LAUNCHER", 
                               font=("Segoe UI", 24, "bold"), 
                               fg=self.accent_color, bg=self.bg_color)
         title_label.pack(pady=(0, 20))
         
-        subtitle = tk.Label(main_frame, text="Launcher do modów", 
+        subtitle = tk.Label(self.main_frame, text="Launcher do modów", 
                            font=("Segoe UI", 10), 
                            fg="#6c7086", bg=self.bg_color)
         subtitle.pack(pady=(0, 20))
         
-        self.create_path_section(main_frame, "Folder gry Among Us:", 
+        self.create_path_section(self.main_frame, "Folder gry Among Us:", 
                                 self.game_folder_var if hasattr(self, 'game_folder_var') else None,
                                 self.browse_game_folder, 0, self.detect_among_us)
         
-        self.create_mod_section(main_frame, 1)
+        self.mod_frame = self.create_mod_section(self.main_frame)
         
-        self.create_path_section(main_frame, "Folder docelowy:", 
+        self.create_path_section(self.main_frame, "Folder docelowy:", 
                                 self.modded_folder_var if hasattr(self, 'modded_folder_var') else None,
                                 self.browse_modded_folder, 2)
         
-        self.status_frame = tk.Frame(main_frame, bg=self.bg_color)
+        self.status_frame = tk.Frame(self.main_frame, bg=self.bg_color)
         self.status_frame.pack(fill=tk.X, pady=15)
         
         self.status_var = tk.StringVar(value="Czego chcesz?")
@@ -91,11 +97,11 @@ class CWordLauncher:
                                bg=self.bg_color)
         status_label.pack()
         
-        self.progress = ttk.Progressbar(main_frame, mode='indeterminate', length=500)
+        self.progress = ttk.Progressbar(self.main_frame, mode='indeterminate', length=500)
         self.progress.pack(pady=5)
         self.progress.pack_forget()
         
-        buttons_frame = tk.Frame(main_frame, bg=self.bg_color)
+        buttons_frame = tk.Frame(self.main_frame, bg=self.bg_color)
         buttons_frame.pack(pady=20)
         
         self.install_btn = self.create_button(buttons_frame, 
@@ -146,7 +152,7 @@ class CWordLauncher:
                               activebackground=self.button_hover, command=browse_cmd)
         browse_btn.pack(side=tk.RIGHT, padx=2, pady=2)
     
-    def create_mod_section(self, parent, row):
+    def create_mod_section(self, parent):
         frame = tk.Frame(parent, bg=self.bg_color)
         frame.pack(fill=tk.X, pady=8)
         
@@ -160,7 +166,7 @@ class CWordLauncher:
             archive_names = [os.path.basename(a) for a in self.detected_archives]
             self.mod_dropdown = ttk.Combobox(frame, textvariable=self.mod_file_var, 
                                             values=archive_names, state="readonly",
-                                            width=40)
+                                            width=35)
             self.mod_dropdown.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=10)
             self.mod_dropdown.bind('<<ComboboxSelected>>', self.on_archive_selected)
             
@@ -169,18 +175,22 @@ class CWordLauncher:
                 if default_name in archive_names:
                     self.mod_dropdown.set(default_name)
         else:
+            self.mod_file_var = tk.StringVar(value="")
             entry_frame = tk.Frame(frame, bg=self.button_color, relief=tk.FLAT)
             entry_frame.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=10)
             
             entry = tk.Entry(entry_frame, textvariable=self.mod_file_var, font=("Segoe UI", 9), 
                             bg=self.button_color, fg=self.fg_color, relief=tk.FLAT,
-                            insertbackground=self.fg_color)
+                            insertbackground=self.fg_color, state="readonly")
             entry.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=5, pady=3)
-            
-            browse_btn = tk.Button(entry_frame, text="...", font=("Segoe UI", 9), 
-                                  bg=self.button_color, fg=self.fg_color, relief=tk.FLAT,
-                                  activebackground=self.button_hover, command=self.browse_mod_file)
-            browse_btn.pack(side=tk.RIGHT, padx=2, pady=2)
+            self.mod_file_var.set("Brak lokalnych paczek")
+        
+        download_btn = tk.Button(frame, text="Pobierz z GitHub", font=("Segoe UI", 9), 
+                                bg=self.accent_color, fg=self.bg_color, relief=tk.FLAT,
+                                activebackground=self.button_hover, command=self.download_from_github)
+        download_btn.pack(side=tk.RIGHT, padx=2)
+        
+        return frame
     
     def on_archive_selected(self, event):
         selected_name = self.mod_file_var.get()
@@ -253,6 +263,65 @@ class CWordLauncher:
             self.config["modded_folder"] = folder
             self.save_config()
     
+    def download_from_github(self):
+        self.progress.pack(pady=5)
+        self.progress.start()
+        self.status_var.set("Pobieranie paczek z GitHub...")
+        thread = threading.Thread(target=self._download_thread)
+        thread.start()
+    
+    def _download_thread(self):
+        try:
+            ctx = ssl.create_default_context()
+            
+            url = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+            req = urllib.request.Request(url, headers={"User-Agent": "C-Word-Launcher"})
+            resp = urllib.request.urlopen(req, context=ctx, timeout=15)
+            data = json.loads(resp.read())
+            
+            assets = [a for a in data["assets"] if a["name"].endswith(".7z")]
+            if not assets:
+                self.root.after(0, lambda: self.show_error("Brak paczek .7z w ostatnim release"))
+                return
+            
+            downloaded = []
+            for asset in assets:
+                dl_url = asset["browser_download_url"]
+                name = asset["name"]
+                save_path = os.path.join(LAUNCHER_DIR, name)
+                
+                dl_req = urllib.request.Request(dl_url, headers={"User-Agent": "C-Word-Launcher"})
+                dl_resp = urllib.request.urlopen(dl_req, context=ctx, timeout=120)
+                with open(save_path, "wb") as f:
+                    shutil.copyfileobj(dl_resp, f)
+                downloaded.append(name)
+            
+            self.detected_archives = self.detect_archives()
+            self.root.after(0, lambda: self.download_complete(downloaded))
+        except Exception:
+            tb = traceback.format_exc()
+            self.root.after(0, lambda: self.show_error(f"Nie udalo sie pobrac:\n{tb}"))
+    
+    def download_complete(self, names):
+        self.progress.stop()
+        self.progress.pack_forget()
+        self.status_var.set("Paczki pobrane!")
+        
+        self.refresh_mod_section()
+        messagebox.showinfo("Sukces", f"Pobrano: {', '.join(names)}")
+    
+    def show_error(self, msg):
+        self.progress.stop()
+        self.progress.pack_forget()
+        self.install_btn.config(state=tk.NORMAL)
+        self.status_var.set("Coś się spierdoliło przy pobieraniu!")
+        messagebox.showerror("Ej no", msg)
+    
+    def refresh_mod_section(self):
+        if self.mod_frame:
+            self.mod_frame.destroy()
+        self.mod_frame = self.create_mod_section(self.main_frame)
+    
     def install_mods(self):
         game_folder = self.game_folder_var.get()
         mod_file = self.mod_file_var.get()
@@ -269,26 +338,80 @@ class CWordLauncher:
             messagebox.showerror("Ej no kurwa", "Gdzie ta gra? Folder nie istnieje, debilu!")
             return
         
-        if not os.path.exists(mod_file):
-            messagebox.showerror("Ej no kurwa", "Gdzie paczka z modami? Nie ma takiego pliku, ślepy jesteś?")
-            return
-        
         self.progress.pack(pady=5)
         self.progress.start()
         self.install_btn.config(state=tk.DISABLED)
-        self.status_var.set("Robota wre, nie pierdol...")
         
+        if not os.path.exists(mod_file):
+            self.status_var.set("Nie ma lokalnej paczki, proboje pobrac z GitHub...")
+            self.download_and_install(mod_file)
+            return
+        
+        self.status_var.set("Robota wre, nie pierdol...")
         thread = threading.Thread(target=self._install_mods_thread, args=(game_folder, mod_file, modded_folder))
         thread.start()
+    
+    def download_and_install(self, wanted_name):
+        thread = threading.Thread(target=self._download_and_install_thread, args=(wanted_name,))
+        thread.start()
+    
+    def _download_and_install_thread(self, wanted_name):
+        try:
+            ctx = ssl.create_default_context()
+            
+            url = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+            req = urllib.request.Request(url, headers={"User-Agent": "C-Word-Launcher"})
+            resp = urllib.request.urlopen(req, context=ctx, timeout=15)
+            data = json.loads(resp.read())
+            
+            assets = [a for a in data["assets"] if a["name"].endswith(".7z")]
+            found = None
+            for a in assets:
+                if a["name"] == os.path.basename(wanted_name):
+                    found = a
+                    break
+            
+            if not found:
+                self.root.after(0, lambda: self.show_error("Nie znaleziono paczki w release"))
+                return
+            
+            dl_url = found["browser_download_url"]
+            save_path = os.path.join(LAUNCHER_DIR, found["name"])
+            
+            dl_req = urllib.request.Request(dl_url, headers={"User-Agent": "C-Word-Launcher"})
+            dl_resp = urllib.request.urlopen(dl_req, context=ctx, timeout=120)
+            with open(save_path, "wb") as f:
+                shutil.copyfileobj(dl_resp, f)
+            
+            game_folder = self.game_folder_var.get()
+            modded_folder = self.modded_folder_var.get()
+            
+            self.root.after(0, lambda: self.status_var.set("Kopiuje gre, nie spierdalaj..."))
+            self.copy_game_files(game_folder, modded_folder)
+            
+            self.root.after(0, lambda: self.status_var.set("Wypakowuje mody, czekaj..."))
+            self.extract_mods(save_path, modded_folder)
+            
+            self.config["installed"] = True
+            self.config["mod_version"] = found["name"]
+            self.config["mod_file"] = save_path
+            self.save_config()
+            
+            self.detected_archives = self.detect_archives()
+            self.root.after(0, self.refresh_mod_section)
+            self.root.after(0, self.install_complete)
+        except Exception:
+            tb = traceback.format_exc()
+            self.root.after(0, lambda: self.show_error(f"Nie udalo sie:\n{tb}"))
     
     def _install_mods_thread(self, game_folder, mod_file, modded_folder):
         try:
             os.makedirs(modded_folder, exist_ok=True)
             
-            self.status_var.set("Kopiuje gre, nie spierdalaj...")
+            self.root.after(0, lambda: self.status_var.set("Kopiuje gre, nie spierdalaj..."))
             self.copy_game_files(game_folder, modded_folder)
             
-            self.status_var.set("Wypakowuje mody, czekaj...")
+            self.root.after(0, lambda: self.status_var.set("Wypakowuje mody, czekaj..."))
             self.extract_mods(mod_file, modded_folder)
             
             self.config["installed"] = True
