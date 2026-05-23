@@ -25,7 +25,7 @@ Launcher do modowanego Among Us. Nie pierdol sie z recznym instalowaniem.
 
 ## FAQ
 
-**Czy stracc save gry?**
+**Czy strace save gry?**
 Save'y sa w `%AppData%\..\LocalLow\Innersloth\Among Us`, a nie w folderze gry.
 
 **Antywirus blokuje .exe**
