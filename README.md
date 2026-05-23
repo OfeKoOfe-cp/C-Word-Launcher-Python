@@ -45,4 +45,4 @@ Kliknij **"Pobierz z GitHub"**, sciagnie automatycznie.
 **Jak dodac inne mody do paczki?**
 Dodaj mody do folderu plugins w plikach gry.
 
-## By — OfeKoOfe
+## By — [OfeKoOfe](https://github.com/OfeKoOfe-cp)
