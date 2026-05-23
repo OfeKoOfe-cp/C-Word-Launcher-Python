@@ -30,10 +30,10 @@ Launcher do modowanego Among Us. Nie pierdol sie z recznym instalowaniem.
 **Czy strace save gry?**
 Save'y sa w `%AppData%\..\LocalLow\Innersloth\Among Us`, a nie w folderze gry.
 
-**Antywirus blokuje .exe**
+**Antywirus blokuje .exe.**
 To znany problem z PyInstaller. Dodaj .exe do wyjatkow.
 
-**Czy moge grac w nie zmodowanego Among Us**
+**Czy moge grac w nie zmodowanego Among Us?**
 Tak. Uruchom Among Us normalnie przez Steam/Epic
 
 **Jak odinstalować mody?**
