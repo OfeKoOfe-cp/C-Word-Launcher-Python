@@ -17,7 +17,7 @@ import re
 
 CONFIG_FILE = "launcher_config.json"
 GITHUB_REPO = "OfeKoOfe-cp/c-word-launcher"
-LAUNCHER_VERSION = "1.0.4"
+LAUNCHER_VERSION = "1.0.6"
 
 def get_launcher_dir():
     if getattr(sys, 'frozen', False):
@@ -25,7 +25,6 @@ def get_launcher_dir():
     return os.path.dirname(os.path.abspath(__file__))
 
 LAUNCHER_DIR = get_launcher_dir()
-BACKUP_DIR_NAME = "_cword_backup"
 
 class CWordLauncher:
     def __init__(self, root):
@@ -50,12 +49,10 @@ class CWordLauncher:
         self.detected_archives = self.detect_archives()
         self.detected_games = []
         self.available_release = None
-        self.backup_exists = False
         self.mod_frame = None
         self.version_label = None
         self.setup_ui()
         self.check_for_updates()
-        self.refresh_backup_status()
 
     def on_game_folder_selected(self, event):
         self.config["game_folder"] = self.game_folder_var.get()
@@ -80,25 +77,6 @@ class CWordLauncher:
         for ext in ['*.7z', '*.zip', '*.rar']:
             archives.extend(glob.glob(os.path.join(LAUNCHER_DIR, ext)))
         return sorted(archives)
-
-    def get_backup_path(self):
-        game_folder = self.game_folder_var.get()
-        if game_folder:
-            return os.path.join(os.path.dirname(game_folder), BACKUP_DIR_NAME)
-        return ""
-
-    def refresh_backup_status(self):
-        backup_path = self.get_backup_path()
-        self.backup_exists = backup_path and os.path.exists(backup_path) and os.path.exists(os.path.join(backup_path, "Among Us.exe"))
-        if hasattr(self, 'backup_status_label'):
-            if self.backup_exists:
-                self.backup_status_label.config(text="Backup istnieje", fg=self.success_color)
-            else:
-                self.backup_status_label.config(text="Brak backupu", fg=self.subtle_color)
-        if hasattr(self, 'restore_btn'):
-            cmd = self.restore_vanilla if self.backup_exists else self.backup_vanilla
-            txt = "Przywróć oryginał" if self.backup_exists else "Wykonaj backup"
-            self.restore_btn.config(text=txt, command=cmd)
 
     def setup_ui(self):
         self.main_frame = tk.Frame(self.root, bg=self.bg_color, padx=30, pady=15)
@@ -195,27 +173,6 @@ class CWordLauncher:
                                    bg=self.button_color, fg=self.fg_color, relief=tk.FLAT,
                                    activebackground=self.button_hover, command=self.browse_modded_folder)
         browse_dest_btn.pack(side=tk.RIGHT, padx=2, pady=2)
-
-        backup_section = tk.LabelFrame(self.main_frame, text="Backup", font=("Segoe UI", 10, "bold"),
-                                      fg=self.fg_color, bg=section_bg, padx=10, pady=10, relief=tk.FLAT,
-                                      bd=0, highlightthickness=0)
-        backup_section.pack(fill=tk.X, pady=(0, section_pady))
-
-        backup_row = tk.Frame(backup_section, bg=section_bg)
-        backup_row.pack(fill=tk.X)
-
-        backup_label = tk.Label(backup_row, text="Oryginalne pliki:", font=("Segoe UI", 10),
-                               fg=self.fg_color, bg=section_bg, width=18, anchor=tk.W)
-        backup_label.pack(side=tk.LEFT)
-
-        self.backup_status_label = tk.Label(backup_row, text="Sprawdzam...", font=("Segoe UI", 10),
-                                           fg=self.subtle_color, bg=section_bg)
-        self.backup_status_label.pack(side=tk.LEFT, padx=(10, 0))
-
-        self.restore_btn = tk.Button(backup_row, text="...", font=("Segoe UI", 9),
-                                    bg=self.button_color, fg=self.fg_color, relief=tk.FLAT,
-                                    activebackground=self.button_hover, command=self.backup_vanilla)
-        self.restore_btn.pack(side=tk.RIGHT, padx=2)
 
         self.status_frame = tk.Frame(self.main_frame, bg=self.bg_color)
         self.status_frame.pack(fill=tk.X, pady=10)
@@ -336,7 +293,6 @@ class CWordLauncher:
             self.game_folder_var.set(folder)
             self.config["game_folder"] = folder
             self.save_config()
-            self.refresh_backup_status()
 
     def detect_among_us(self):
         found = []
@@ -378,7 +334,6 @@ class CWordLauncher:
                 self.config["game_folder"] = found[0]
                 self.save_config()
             self.status_var.set(f"Znaleziono {len(found)} instalacje: wybierz z listy")
-        self.refresh_backup_status()
 
     def browse_modded_folder(self):
         folder = filedialog.askdirectory(title="Wybierz folder dla zmodyfikowanej gry")
@@ -483,88 +438,6 @@ del /f /q "%~f0"
         os.startfile(bat_path)
         self.root.quit()
 
-    def backup_vanilla(self):
-        game_folder = self.game_folder_var.get()
-        if not game_folder or not os.path.exists(os.path.join(game_folder, "Among Us.exe")):
-            messagebox.showerror("Ej no", "Wskaż folder gry, nie pierdol!")
-            return
-
-        backup_path = self.get_backup_path()
-        if not backup_path:
-            return
-
-        if os.path.exists(backup_path) and os.path.exists(os.path.join(backup_path, "Among Us.exe")):
-            if messagebox.askyesno("Backup", "Backup już istnieje. Nadpisać?"):
-                shutil.rmtree(backup_path)
-            else:
-                return
-
-        self.status_var.set("Robie backup oryginalnych plików...")
-        self.progress.pack(pady=5)
-        self.progress.start()
-        thread = threading.Thread(target=self._backup_thread, args=(game_folder, backup_path))
-        thread.start()
-
-    def _backup_thread(self, src, dst):
-        try:
-            os.makedirs(dst, exist_ok=True)
-            for item in os.listdir(src):
-                s = os.path.join(src, item)
-                d = os.path.join(dst, item)
-                if os.path.isdir(s):
-                    shutil.copytree(s, d, dirs_exist_ok=True)
-                else:
-                    shutil.copy2(s, d)
-            self.root.after(0, self._backup_done)
-        except Exception as e:
-            self.root.after(0, lambda: self.show_error(f"Backup sie spierdolil: {e}"))
-
-    def _backup_done(self):
-        self.progress.stop()
-        self.progress.pack_forget()
-        self.refresh_backup_status()
-        self.status_var.set("Backup gotowy, możesz instalować mody")
-        messagebox.showinfo("Sukces", "Backup oryginalnych plików zrobiony")
-
-    def restore_vanilla(self):
-        backup_path = self.get_backup_path()
-        game_folder = self.game_folder_var.get()
-        if not backup_path or not game_folder:
-            return
-        if not messagebox.askyesno("Przywracanie", "Przywrócić oryginalne pliki? Wszystkie zmodyfikowane pliki zostaną usunięte."):
-            return
-
-        self.status_var.set("Przywracam oryginalne pliki...")
-        self.progress.pack(pady=5)
-        self.progress.start()
-        thread = threading.Thread(target=self._restore_thread, args=(backup_path, game_folder))
-        thread.start()
-
-    def _restore_thread(self, src, dst):
-        try:
-            self.clear_directory(dst)
-            for item in os.listdir(src):
-                s = os.path.join(src, item)
-                d = os.path.join(dst, item)
-                if os.path.isdir(s):
-                    shutil.copytree(s, d, dirs_exist_ok=True)
-                else:
-                    shutil.copy2(s, d)
-            self.root.after(0, self._restore_done)
-        except Exception as e:
-            self.root.after(0, lambda: self.show_error(f"Przywracanie sie spierdolilo: {e}"))
-
-    def _restore_done(self):
-        self.progress.stop()
-        self.progress.pack_forget()
-        self.config["installed"] = False
-        self.config["mod_version"] = ""
-        self.save_config()
-        self.update_ui_state()
-        self.refresh_mod_section()
-        self.status_var.set("Oryginalne pliki przywrócone")
-        messagebox.showinfo("Sukces", "Oryginalne pliki przywrócone")
-
     def download_from_github(self):
         self.progress.pack(pady=5)
         self.progress.start()
@@ -632,11 +505,6 @@ del /f /q "%~f0"
         if not os.path.exists(game_folder):
             messagebox.showerror("Ej no kurwa", "Gdzie ta gra? Folder nie istnieje, debilu!")
             return
-
-        if not hasattr(self, 'backup_exists') or not self.backup_exists:
-            if messagebox.askyesno("Backup", "Nie masz backupu oryginalnych plików. Zrobić przed instalacją?"):
-                self.backup_vanilla()
-                return
 
         self.progress.pack(pady=5)
         self.progress.start()
