@@ -526,12 +526,20 @@ del /f /q "%~f0"
         self.root.quit()
 
     def download_from_github(self):
-        self.show_progress(0, "Pobieranie paczek z GitHub...")
-        self.status_var.set("Pobieranie paczek z GitHub...")
-        thread = threading.Thread(target=self._download_thread)
+        mod_file = self.config.get("mod_file", "")
+        if not mod_file or not mod_file.startswith("github://"):
+            if self.github_mods:
+                messagebox.showinfo("Wybierz paczkę", "Najpierw wybierz paczkę z listy (oznaczoną [GitHub])")
+            else:
+                messagebox.showerror("Brak", "Brak paczek na GitHubie")
+            return
+        mod_name = mod_file.replace("github://", "")
+        self.show_progress(0, f"Pobieranie {mod_name}...")
+        self.status_var.set(f"Pobieranie {mod_name}...")
+        thread = threading.Thread(target=self._download_single_thread, args=(mod_name,))
         thread.start()
 
-    def _download_thread(self):
+    def _download_single_thread(self, mod_name):
         try:
             ctx = ssl.create_default_context()
             url = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
@@ -539,47 +547,48 @@ del /f /q "%~f0"
             resp = urllib.request.urlopen(req, context=ctx, timeout=15)
             data = json.loads(resp.read())
 
-            assets = [a for a in data["assets"] if a["name"].endswith(".7z")]
-            if not assets:
-                self.root.after(0, lambda: self.show_error("Brak paczek .7z w ostatnim release"))
+            found = None
+            for a in data["assets"]:
+                if a["name"] == mod_name:
+                    found = a
+                    break
+            if not found:
+                self.root.after(0, lambda: self.show_error(f"Nie znaleziono {mod_name} w release"))
                 return
 
-            downloaded = []
-            for idx, asset in enumerate(assets):
-                dl_url = asset["browser_download_url"]
-                name = asset["name"]
-                save_path = os.path.join(LAUNCHER_DIR, name)
+            dl_url = found["browser_download_url"]
+            save_path = os.path.join(LAUNCHER_DIR, mod_name)
 
-                dl_req = urllib.request.Request(dl_url, headers={"User-Agent": "C-Word-Launcher"})
-                dl_resp = urllib.request.urlopen(dl_req, context=ctx, timeout=120)
-                total = int(dl_resp.headers.get('Content-Length', 0))
-                written = 0
-                with open(save_path, "wb") as f:
-                    while True:
-                        chunk = dl_resp.read(65536)
-                        if not chunk:
-                            break
-                        f.write(chunk)
-                        written += len(chunk)
-                        if total:
-                            pct = int(written / total * 100)
-                            speed = written / (1024 * 1024)
-                            self.root.after(0, lambda v=pct, t=speed, n=name: self.show_progress(v, f"{n} - {v}% ({t:.1f} MB)"))
-                downloaded.append(name)
-                log(f"Pobrano: {name} ({written} bytes)")
-
+            dl_req = urllib.request.Request(dl_url, headers={"User-Agent": "C-Word-Launcher"})
+            dl_resp = urllib.request.urlopen(dl_req, context=ctx, timeout=120)
+            total = int(dl_resp.headers.get('Content-Length', 0))
+            written = 0
+            with open(save_path, "wb") as f:
+                while True:
+                    chunk = dl_resp.read(65536)
+                    if not chunk:
+                        break
+                    f.write(chunk)
+                    written += len(chunk)
+                    if total:
+                        pct = int(written / total * 100)
+                        speed = written / (1024 * 1024)
+                        self.root.after(0, lambda v=pct, t=speed: self.show_progress(v, f"{mod_name} - {v}% ({t:.1f} MB)"))
+            log(f"Pobrano: {mod_name} ({written} bytes)")
             self.detected_archives = self.detect_archives()
-            self.root.after(0, lambda: self.download_complete(downloaded))
+            self.config["mod_file"] = save_path
+            self.save_config()
+            self.root.after(0, self.download_complete)
         except Exception:
             tb = traceback.format_exc()
             log(f"Błąd pobierania: {tb}")
             self.root.after(0, lambda: self.show_error(f"Nie udalo sie pobrac:\n{tb}"))
 
-    def download_complete(self, names):
+    def download_complete(self):
         self.hide_progress()
-        self.status_var.set("Paczki pobrane!")
+        self.status_var.set("Paczka pobrana!")
         self.refresh_mod_section()
-        messagebox.showinfo("Sukces", f"Pobrano: {', '.join(names)}")
+        messagebox.showinfo("Sukces", "Paczka pobrana i gotowa do instalacji")
 
     def show_error(self, msg):
         self.hide_progress()
