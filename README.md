@@ -10,7 +10,7 @@ Launcher do modowanego Among Us. Nie pierdol sie z recznym instalowaniem.
 2. Wypakuj `.exe` do dowolnego folderu
 3. Odpal **C-Word Launcher.exe**
 4. Kliknij **"Wykryj"** — sam znajdzie Among Us (Steam/Epic)
-5. Kliknij **"Pobierz z GitHub"** i wybierz zaleznie od wersji (Steam/Epic)
+5. Kliknij **"Pobierz z GitHub"** 
 6. Kliknij **"..."** i wybierz gdzie ma powstac kopia gry z modami
 7. Kliknij **"ZAINSTALUJ MODY"**
 8. Kliknij **"URUCHOM GRE"**
