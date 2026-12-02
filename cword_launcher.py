@@ -2,7 +2,6 @@
 import glob
 import json
 import os
-import random
 import re
 import shutil
 import ssl
@@ -39,13 +38,6 @@ MOD_ROOT_MARKERS = {
     ".doorstop_version",
     "among us.exe",
 }
-
-IDLE_MEME_STATUSES = [
-    "Czego chcesz?",
-    "Klikaj i lecimy w kosmos, nie ma czasu",
-    "Kto dziś jest impostorem? (pewnie ty)",
-    "Wrzuć .zip obok .exe albo pobierz z GitHuba",
-]
 
 
 def get_launcher_dir() -> str:
@@ -457,7 +449,7 @@ def install_clean_bepinex(game_folder: str, modded_folder: str, progress_cb=None
         if progress_cb:
             progress_cb(pct, msg)
 
-    report(2, "Szukam najnowszego BepInEx IL2CPP...")
+    report(2, "Pobieranie BepInEx...")
     url, filename = fetch_latest_bepinex_url()
 
     os.makedirs(modded_folder, exist_ok=True)
@@ -488,7 +480,7 @@ def install_clean_bepinex(game_folder: str, modded_folder: str, progress_cb=None
         os.makedirs(os.path.join(modded_folder, "BepInEx", sub), exist_ok=True)
 
     ensure_steam_appid(game_folder, modded_folder)
-    report(100, "BepInEx zainstalowany!")
+    report(100, "Gotowe, nie pierdol!")
     return {"bepinex_file": filename, "copied_files": copied, "extracted_files": extracted}
 
 
@@ -719,7 +711,7 @@ class CWordLauncher:
         self._make_small_btn(dest_row, "Otwórz", self.open_modded_folder).pack(side=tk.LEFT)
 
         # --- Status + Progress ---
-        self.status_var = tk.StringVar(value=random.choice(IDLE_MEME_STATUSES))
+        self.status_var = tk.StringVar(value="Czego chcesz?")
         self.status_label = tk.Label(
             self.main_frame,
             textvariable=self.status_var,
@@ -1175,8 +1167,8 @@ class CWordLauncher:
 
         self.set_busy(True)
         self.status_label.config(fg=self.accent_color)
-        self.status_var.set("Instaluję czystego BepInExa...")
-        self.show_progress(0, "Szukam BepInEx...")
+        self.status_var.set("Robota wre, nie pierdol...")
+        self.show_progress(0, "Przygotowywanie...")
         log(f"Instalacja BepInEx: src={game_folder}, dst={modded_folder}")
 
         threading.Thread(
@@ -1216,9 +1208,9 @@ class CWordLauncher:
         self.set_busy(False)
         self.hide_progress()
         self.update_ui_state()
-        self.status_var.set("BepInEx siedzi, wrzucaj .dllki albo odpalaj!")
+        self.status_var.set("Gotowe, nie pierdol!")
         self.status_label.config(fg=self.success_color)
-        messagebox.showinfo("Sukces", f"Zainstalowano czystego BepInExa:\n{filename}")
+        messagebox.showinfo("Sukces", f"Zainstalowano BepInEx:\n{filename}")
 
     def _action_failed(self, msg: str) -> None:
         self.set_busy(False)
