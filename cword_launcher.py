@@ -4,7 +4,6 @@ import os
 import re
 import shutil
 import ssl
-import subprocess
 import sys
 import tempfile
 import threading
@@ -16,7 +15,6 @@ import winreg
 import zipfile
 from datetime import datetime
 
-GITHUB_REPO = "OfeKoOfe-cp/C-Word-Launcher-Python"
 BEPINEX_BUILDS_URL = "https://builds.bepinex.dev/projects/bepinex_be"
 STEAM_APP_ID = "945360"
 MOD_LOADER_ITEMS = {"bepinex", "dotnet", "corsaccosmetics", "winhttp.dll", "doorstop_config.ini", ".doorstop_version"}
@@ -286,7 +284,7 @@ class CWordLauncher:
     def __init__(self, root):
         self.root = root
         self.root.title("C-Word Launcher")
-        self.root.geometry("760x500")
+        self.root.geometry("760x450")
         self.root.resizable(False, False)
         self.bg, self.fg, self.accent, self.btn_bg, self.hover, self.ok, self.err, self.sub, self.sec = (
             "#1e1e2e", "#cdd6f4", "#89b4fa", "#313244", "#45475a", "#a6e3a1", "#f38ba8", "#6c7086", "#181825"
@@ -295,19 +293,16 @@ class CWordLauncher:
 
         self.config = self.load_config()
         self.detected_games = []
-        self.github_assets = {}
         self.zip_map = {}
-        self.close_after_launch = tk.BooleanVar(value=bool(self.config.get("close_after_launch", False)))
         self.busy = False
 
         self.setup_ui()
         self.detect_among_us(silent=True)
         self.refresh_zips(silent=True)
-        self.fetch_github_mods()
         self.update_ui_state()
 
     def load_config(self):
-        cfg = {"game_folder": "", "mod_file": "", "modded_folder": os.path.join(LAUNCHER_DIR, "Among Us Modded"), "installed": False, "close_after_launch": False}
+        cfg = {"game_folder": "", "mod_file": "", "modded_folder": os.path.join(LAUNCHER_DIR, "Among Us Modded"), "installed": False}
         if os.path.isfile(CONFIG_FILE):
             try:
                 cfg.update(json.load(open(CONFIG_FILE, "r", encoding="utf-8")))
@@ -317,7 +312,6 @@ class CWordLauncher:
 
     def save_config(self):
         try:
-            self.config["close_after_launch"] = bool(self.close_after_launch.get())
             json.dump(self.config, open(CONFIG_FILE, "w", encoding="utf-8"), indent=2, ensure_ascii=False)
         except OSError:
             pass
@@ -368,8 +362,7 @@ class CWordLauncher:
         self.mod_combo.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(8, 6))
         self.mod_combo.bind("<<ComboboxSelected>>", self.on_zip_selected)
         self._small_btn(row2, "...", self.browse_zip).pack(side=tk.LEFT, padx=(0, 4))
-        self._small_btn(row2, "Odśwież", self.refresh_all).pack(side=tk.LEFT, padx=(0, 4))
-        self._small_btn(row2, "Pobierz z GitHub", self.download_github, accent=True).pack(side=tk.LEFT)
+        self._small_btn(row2, "Odśwież", lambda: self.refresh_zips(False), accent=True).pack(side=tk.LEFT)
 
         row3 = self._section("Folder docelowy")
         tk.Label(row3, text="Zainstaluj do:", font=("Segoe UI", 10), fg=self.fg, bg=self.sec, width=16, anchor=tk.W).pack(side=tk.LEFT)
@@ -392,17 +385,10 @@ class CWordLauncher:
 
         self.btns = tk.Frame(self.main_frame, bg=self.bg)
         self.btns.pack(pady=(10, 8))
-        self.install_btn = tk.Button(self.btns, text="ZAINSTALUJ MODY", font=("Segoe UI", 10, "bold"), bg=self.accent, fg=self.bg, relief=tk.FLAT, activebackground=self.hover, command=self.install_mods, padx=16, pady=10, cursor="hand2")
-        self.install_btn.pack(side=tk.LEFT, padx=6)
-        self.bep_btn = tk.Button(self.btns, text="ZAINSTALUJ BEPINEX", font=("Segoe UI", 10, "bold"), bg=self.btn_bg, fg=self.fg, relief=tk.FLAT, activebackground=self.hover, command=self.install_bepinex, padx=16, pady=10, cursor="hand2")
-        self.bep_btn.pack(side=tk.LEFT, padx=6)
-        self.launch_btn = tk.Button(self.btns, text="URUCHOM GRĘ", font=("Segoe UI", 10, "bold"), bg=self.ok, fg=self.bg, relief=tk.FLAT, activebackground=self.hover, command=self.launch_game, padx=18, pady=10, cursor="hand2")
-        self.launch_btn.pack(side=tk.LEFT, padx=6)
-
-        tk.Checkbutton(
-            self.main_frame, text="Zamknij launcher po starcie gry", variable=self.close_after_launch, command=self.save_config,
-            font=("Segoe UI", 9), fg=self.sub, bg=self.bg, selectcolor=self.bg, activebackground=self.bg, activeforeground=self.fg,
-        ).pack(pady=(2, 0))
+        self.install_btn = tk.Button(self.btns, text="ZAINSTALUJ MODY", font=("Segoe UI", 10, "bold"), bg=self.accent, fg=self.bg, relief=tk.FLAT, activebackground=self.hover, command=self.install_mods, padx=18, pady=10, cursor="hand2")
+        self.install_btn.pack(side=tk.LEFT, padx=8)
+        self.bep_btn = tk.Button(self.btns, text="ZAINSTALUJ BEPINEX", font=("Segoe UI", 10, "bold"), bg=self.btn_bg, fg=self.fg, relief=tk.FLAT, activebackground=self.hover, command=self.install_bepinex, padx=18, pady=10, cursor="hand2")
+        self.bep_btn.pack(side=tk.LEFT, padx=8)
 
         tk.Label(self.root, text="By OfeKoOfe-cp", font=("Segoe UI", 9), fg=self.sub, bg=self.bg).place(relx=1.0, rely=1.0, anchor=tk.SE, x=-10, y=-10)
 
@@ -419,22 +405,6 @@ class CWordLauncher:
         if not silent and self.detected_games:
             self.status_var.set(f"Znaleziono: {self.detected_games[0]}" if len(self.detected_games) == 1 else f"Znaleziono {len(self.detected_games)} instalacje")
 
-    def fetch_github_mods(self):
-        threading.Thread(target=self._fetch_gh_thread, daemon=True).start()
-
-    def _fetch_gh_thread(self):
-        try:
-            req = urllib.request.Request(f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest", headers={"User-Agent": "C-Word-Launcher"})
-            data = json.loads(urllib.request.urlopen(req, context=ssl.create_default_context(), timeout=10).read().decode("utf-8"))
-            self.github_assets = {a["name"]: a for a in data.get("assets", []) if a.get("name", "").lower().endswith(".zip")}
-            self.root.after(0, lambda: self.refresh_zips(True))
-        except Exception as e:
-            log(f"GitHub release check: {e}")
-
-    def refresh_all(self):
-        self.refresh_zips(False)
-        self.fetch_github_mods()
-
     def refresh_zips(self, silent=False):
         self.zip_map.clear()
         values = []
@@ -444,26 +414,14 @@ class CWordLauncher:
             values.append(name)
 
         saved = self.config.get("mod_file", "")
-        if saved and not saved.startswith("github://") and os.path.isfile(saved) and norm_path(os.path.dirname(saved)) != norm_path(LAUNCHER_DIR):
+        if saved and os.path.isfile(saved) and norm_path(os.path.dirname(saved)) != norm_path(LAUNCHER_DIR):
             name = os.path.basename(saved)
             if name not in self.zip_map:
                 self.zip_map[name] = saved
                 values.append(name)
 
-        for gname in self.github_assets:
-            lbl = f"[GitHub] {gname}"
-            self.zip_map[lbl] = f"github://{gname}"
-            values.append(lbl)
-
         self.mod_combo["values"] = values
-        sel = ""
-        if saved:
-            if saved.startswith("github://"):
-                cand = f"[GitHub] {saved[9:]}"
-                if cand in self.zip_map:
-                    sel = cand
-            elif os.path.isfile(saved):
-                sel = next((k for k, v in self.zip_map.items() if not v.startswith("github://") and norm_path(v) == norm_path(saved)), "")
+        sel = next((k for k, v in self.zip_map.items() if saved and os.path.isfile(saved) and norm_path(v) == norm_path(saved)), "")
         if not sel and values:
             sel = values[0]
             self.config["mod_file"] = self.zip_map[sel]
@@ -515,21 +473,20 @@ class CWordLauncher:
         ready = bool(self.config.get("installed")) and has_game_exe(dest) and os.path.isdir(os.path.join(dest, "BepInEx"))
         self.install_btn.config(text="AKTUALIZUJ MODY" if ready else "ZAINSTALUJ MODY")
         if not self.busy:
-            self.status_var.set("Mody są, włącz grę" if ready else "Nima modów")
+            self.status_var.set("Mody są" if ready else "Nima modów")
             self.status_lbl.config(fg=self.ok if ready else self.fg)
 
     def _set_busy(self, busy, text=""):
         self.busy = busy
         state = tk.DISABLED if busy else tk.NORMAL
-        for b in (self.install_btn, self.bep_btn, self.launch_btn):
+        for b in (self.install_btn, self.bep_btn):
             b.config(state=state)
         if busy:
             self.status_lbl.config(fg=self.accent)
             self.status_var.set(text)
             self._progress(0, text)
-        else:
-            if self.progress_frame.winfo_ismapped():
-                self.progress_frame.pack_forget()
+        elif self.progress_frame.winfo_ismapped():
+            self.progress_frame.pack_forget()
 
     def _progress(self, val, text):
         if not self.progress_frame.winfo_ismapped():
@@ -541,22 +498,6 @@ class CWordLauncher:
         if os.path.isdir(folder) and os.listdir(folder) and not has_game_exe(folder):
             return messagebox.askyesno("Uwaga", f"Folder {folder} nie jest pusty. Wyczyścić przed instalacją?")
         return True
-
-    def download_github(self):
-        mf = self.config.get("mod_file", "")
-        name = mf[9:] if mf.startswith("github://") else next(iter(self.github_assets), "")
-        asset = self.github_assets.get(name)
-        if not asset:
-            messagebox.showerror("Błąd", "Brak paczek .zip w najnowszym release na GitHub")
-            return
-        self._set_busy(True, f"Pobieranie {name}...")
-        threading.Thread(target=self._run_bg, args=(lambda cb: self._dl_gh_job(asset, cb), lambda _: self._done("Paczka pobrana")), daemon=True).start()
-
-    def _dl_gh_job(self, asset, cb):
-        save_path = os.path.join(LAUNCHER_DIR, asset["name"])
-        download_url(asset["browser_download_url"], save_path, progress_cb=cb, label=asset["name"])
-        self.config["mod_file"] = save_path
-        self.save_config()
 
     def install_mods(self):
         game, mod, dest = self.game_var.get().strip(), self.config.get("mod_file", "").strip(), self.dest_var.get().strip()
@@ -570,7 +511,7 @@ class CWordLauncher:
         if not ok:
             messagebox.showerror("Błąd", err)
             return
-        if not mod.startswith("github://") and not os.path.isfile(mod):
+        if not os.path.isfile(mod):
             messagebox.showerror("Błąd", "Brak wybranego pliku .zip")
             return
         if not self._confirm_wipe(dest):
@@ -580,15 +521,6 @@ class CWordLauncher:
         threading.Thread(target=self._run_bg, args=(lambda cb: self._install_job(game, mod, dest, cb), lambda _: self._done("Mody zainstalowane")), daemon=True).start()
 
     def _install_job(self, game, mod, dest, cb):
-        if mod.startswith("github://"):
-            name = mod[9:]
-            local = os.path.join(LAUNCHER_DIR, name)
-            if not os.path.isfile(local):
-                asset = self.github_assets.get(name)
-                if not asset:
-                    raise FileNotFoundError(f"Brak {name} w release")
-                download_url(asset["browser_download_url"], local, progress_cb=lambda p, m: cb(int(p * 0.2), m), label=name)
-            mod = local
         install_modpack(game, mod, dest, progress_cb=cb)
         self.config.update({"installed": True, "game_folder": game, "modded_folder": dest, "mod_file": mod})
         self.save_config()
@@ -635,27 +567,6 @@ class CWordLauncher:
         self.status_var.set("Błąd")
         self.status_lbl.config(fg=self.err)
         messagebox.showerror("Błąd", msg)
-
-    def launch_game(self):
-        dest = self.dest_var.get().strip()
-        exe = os.path.join(dest, "Among Us.exe")
-        if not os.path.isfile(exe):
-            messagebox.showerror("Błąd", "Brak Among Us.exe w folderze docelowym")
-            return
-        for proc in ("Among Us.exe", "Among Us_x64.exe"):
-            try:
-                out = subprocess.check_output(["tasklist", "/fi", f"IMAGENAME eq {proc}", "/fo", "csv"], text=True, creationflags=subprocess.CREATE_NO_WINDOW)
-                if proc.lower() in out.lower():
-                    subprocess.run(["taskkill", "/f", "/im", proc], capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
-            except OSError:
-                pass
-        env = os.environ.copy()
-        if os.path.isfile(os.path.join(dest, "steam_appid.txt")):
-            env["SteamAppId"] = STEAM_APP_ID
-            env["SteamGameId"] = STEAM_APP_ID
-        subprocess.Popen([exe], cwd=dest, env=env)
-        if self.close_after_launch.get():
-            self.root.after(500, self.root.quit)
 
 
 if __name__ == "__main__":
