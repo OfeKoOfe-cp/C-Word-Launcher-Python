@@ -1,4 +1,3 @@
-# C-Word-Launcher-Python/cword_launcher.py
 import glob
 import json
 import os
@@ -40,8 +39,7 @@ MOD_ROOT_MARKERS = {
 }
 
 
-def get_launcher_dir() -> str:
-    """Return directory containing the .exe (or .py when running from source)."""
+def get_launcher_dir():
     if getattr(sys, "frozen", False):
         return os.path.dirname(os.path.abspath(sys.executable))
     return os.path.dirname(os.path.abspath(__file__))
@@ -52,8 +50,7 @@ CONFIG_FILE = os.path.join(LAUNCHER_DIR, "launcher_config.json")
 LOG_DIR = os.path.join(LAUNCHER_DIR, "Logs")
 
 
-def log(msg: str) -> None:
-    """Append a timestamped line to today's launcher log."""
+def log(msg):
     try:
         os.makedirs(LOG_DIR, exist_ok=True)
         path = os.path.join(LOG_DIR, f"{datetime.now().strftime('%Y-%m-%d')}.txt")
@@ -64,20 +61,17 @@ def log(msg: str) -> None:
         pass
 
 
-def normalize_path(path: str) -> str:
-    """Normalize and resolve a filesystem path for safe comparisons."""
+def normalize_path(path):
     return os.path.normcase(os.path.realpath(os.path.abspath(path)))
 
 
-def is_valid_game_folder(folder: str) -> bool:
-    """Return True if folder exists and contains Among Us.exe."""
+def is_valid_game_folder(folder):
     if not folder or not os.path.isdir(folder):
         return False
     return os.path.isfile(os.path.join(folder, "Among Us.exe"))
 
 
-def get_fixed_drives() -> list[str]:
-    """Enumerate existing Windows drive roots (e.g. C:\\, D:\\)."""
+def get_fixed_drives():
     drives = []
     for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
         root = f"{letter}:\\"
@@ -86,8 +80,7 @@ def get_fixed_drives() -> list[str]:
     return drives
 
 
-def parse_steam_library_folders(steam_root: str) -> list[str]:
-    """Read Steam libraryfolders.vdf to discover all Steam library paths."""
+def parse_steam_library_folders(steam_root):
     libs = [steam_root]
     vdf_path = os.path.join(steam_root, "steamapps", "libraryfolders.vdf")
     if not os.path.isfile(vdf_path):
@@ -104,9 +97,8 @@ def parse_steam_library_folders(steam_root: str) -> list[str]:
     return libs
 
 
-def detect_among_us_installations() -> list[str]:
-    """Auto-detect Among Us installations across Steam, Epic, MS Store, and drives."""
-    candidates: list[str] = []
+def detect_among_us_installations():
+    candidates = []
 
     steam_roots = []
     reg_queries = [
@@ -164,8 +156,8 @@ def detect_among_us_installations() -> list[str]:
         ):
             candidates.append(os.path.join(drive, rel))
 
-    found: list[str] = []
-    seen_paths: set[str] = set()
+    found = []
+    seen_paths = set()
     for path in candidates:
         if is_valid_game_folder(path):
             norm = normalize_path(path)
@@ -176,14 +168,12 @@ def detect_among_us_installations() -> list[str]:
     return found
 
 
-def detect_local_zips(directory: str = LAUNCHER_DIR) -> list[str]:
-    """Find all .zip files in the launcher directory, sorted newest first."""
+def detect_local_zips(directory=LAUNCHER_DIR):
     zips = glob.glob(os.path.join(directory, "*.zip"))
     return sorted(zips, key=lambda p: os.path.getmtime(p), reverse=True)
 
 
-def compute_zip_strip_prefix(names: list[str]) -> str:
-    """Determine if all zip entries share a redundant wrapper directory to unwrap."""
+def compute_zip_strip_prefix(names):
     clean_entries = []
     for raw in names:
         if raw.endswith("/") or raw.endswith("\\"):
@@ -198,7 +188,7 @@ def compute_zip_strip_prefix(names: list[str]) -> str:
     if not clean_entries:
         return ""
 
-    prefix_parts: list[str] = []
+    prefix_parts = []
     current = clean_entries
     while True:
         first_parts = {entry.split("/")[0] for entry in current}
@@ -217,8 +207,7 @@ def compute_zip_strip_prefix(names: list[str]) -> str:
     return "/".join(prefix_parts)
 
 
-def zip_contains_modloader(names: list[str], strip_prefix: str) -> bool:
-    """Return True if the modpack zip ships its own BepInEx/Doorstop files."""
+def zip_contains_modloader(names, strip_prefix):
     prefix = f"{strip_prefix}/" if strip_prefix else ""
     for raw in names:
         norm = raw.replace("\\", "/").strip("/")
@@ -233,8 +222,7 @@ def zip_contains_modloader(names: list[str], strip_prefix: str) -> bool:
     return False
 
 
-def validate_destination_folder(dest: str, game_folder: str) -> tuple[bool, str]:
-    """Ensure destination folder is separate from vanilla game, launcher dir, and roots."""
+def validate_destination_folder(dest, game_folder):
     if not dest or not dest.strip():
         return False, "Wybierz folder docelowy!"
 
@@ -268,9 +256,8 @@ def validate_destination_folder(dest: str, game_folder: str) -> tuple[bool, str]
     return True, ""
 
 
-def copy_vanilla_game(game_folder: str, modded_folder: str, skip_modloader: bool, progress_cb=None) -> int:
-    """Copy base Among Us files from game_folder into modded_folder."""
-    files_to_copy: list[tuple[str, str]] = []
+def copy_vanilla_game(game_folder, modded_folder, skip_modloader, progress_cb=None):
+    files_to_copy = []
     for root_dir, dirs, files in os.walk(game_folder):
         rel_root = os.path.relpath(root_dir, game_folder)
         if rel_root == "." and skip_modloader:
@@ -292,8 +279,7 @@ def copy_vanilla_game(game_folder: str, modded_folder: str, skip_modloader: bool
     return len(files_to_copy)
 
 
-def extract_zip_to_folder(zip_path: str, modded_folder: str, progress_cb=None, start_pct: int = 55, end_pct: int = 98) -> tuple[int, str]:
-    """Safely extract zip contents into modded_folder, unwrapping single wrapper dirs."""
+def extract_zip_to_folder(zip_path, modded_folder, progress_cb=None, start_pct=55, end_pct=98):
     dest_real = os.path.realpath(modded_folder)
     with zipfile.ZipFile(zip_path, "r") as zf:
         all_names = zf.namelist()
@@ -338,8 +324,7 @@ def extract_zip_to_folder(zip_path: str, modded_folder: str, progress_cb=None, s
     return extracted_count, strip_prefix
 
 
-def ensure_steam_appid(game_folder: str, modded_folder: str) -> bool:
-    """Write steam_appid.txt for Steam installs so launching outside Steam stays in modded_folder."""
+def ensure_steam_appid(game_folder, modded_folder):
     is_steam = (
         os.path.isfile(os.path.join(modded_folder, "Among Us_Data", "Plugins", "x86_64", "steam_api64.dll"))
         and not os.path.isdir(os.path.join(game_folder, ".egstore"))
@@ -352,8 +337,7 @@ def ensure_steam_appid(game_folder: str, modded_folder: str) -> bool:
     return is_steam
 
 
-def clear_directory(folder: str) -> None:
-    """Remove all files and subdirectories inside folder."""
+def clear_directory(folder):
     for item in os.listdir(folder):
         target = os.path.join(folder, item)
         if os.path.isdir(target):
@@ -362,8 +346,7 @@ def clear_directory(folder: str) -> None:
             os.remove(target)
 
 
-def install_modpack(game_folder: str, zip_path: str, modded_folder: str, progress_cb=None) -> dict:
-    """Clean modded_folder, copy vanilla Among Us, and extract modpack zip."""
+def install_modpack(game_folder, zip_path, modded_folder, progress_cb=None):
     if not is_valid_game_folder(game_folder):
         raise FileNotFoundError("Nie znaleziono Among Us.exe w wybranym folderze gry.")
     if not os.path.isfile(zip_path):
@@ -373,7 +356,7 @@ def install_modpack(game_folder: str, zip_path: str, modded_folder: str, progres
     if not ok:
         raise ValueError(err)
 
-    def report(pct: int, msg: str) -> None:
+    def report(pct, msg):
         if progress_cb:
             progress_cb(pct, msg)
 
@@ -400,8 +383,7 @@ def install_modpack(game_folder: str, zip_path: str, modded_folder: str, progres
     }
 
 
-def fetch_latest_bepinex_url() -> tuple[str, str]:
-    """Fetch the latest BepInEx-Unity.IL2CPP-win-x64 zip URL and filename from builds.bepinex.dev."""
+def fetch_latest_bepinex_url():
     ctx = ssl.create_default_context()
     req = urllib.request.Request(BEPINEX_BUILDS_URL, headers={"User-Agent": "C-Word-Launcher"})
     with urllib.request.urlopen(req, context=ctx, timeout=15) as resp:
@@ -415,8 +397,7 @@ def fetch_latest_bepinex_url() -> tuple[str, str]:
     return full_url, filename
 
 
-def download_file(url: str, dest_path: str, progress_cb=None, label: str = "Pobieranie") -> int:
-    """Download url to dest_path with optional progress callback."""
+def download_file(url, dest_path, progress_cb=None, label="Pobieranie"):
     ctx = ssl.create_default_context()
     req = urllib.request.Request(url, headers={"User-Agent": "C-Word-Launcher"})
     with urllib.request.urlopen(req, context=ctx, timeout=120) as resp:
@@ -436,8 +417,7 @@ def download_file(url: str, dest_path: str, progress_cb=None, label: str = "Pobi
     return written
 
 
-def install_clean_bepinex(game_folder: str, modded_folder: str, progress_cb=None) -> dict:
-    """Install clean BepInEx IL2CPP x64 into modded_folder (copying vanilla game if missing)."""
+def install_clean_bepinex(game_folder, modded_folder, progress_cb=None):
     if not is_valid_game_folder(game_folder):
         raise FileNotFoundError("Nie znaleziono Among Us.exe w wybranym folderze gry.")
 
@@ -445,7 +425,7 @@ def install_clean_bepinex(game_folder: str, modded_folder: str, progress_cb=None
     if not ok:
         raise ValueError(err)
 
-    def report(pct: int, msg: str) -> None:
+    def report(pct, msg):
         if progress_cb:
             progress_cb(pct, msg)
 
@@ -485,7 +465,7 @@ def install_clean_bepinex(game_folder: str, modded_folder: str, progress_cb=None
 
 
 class CWordLauncher:
-    def __init__(self, root: tk.Tk):
+    def __init__(self, root):
         self.root = root
         self.root.title("C-Word Launcher")
         self.root.geometry("760x510")
@@ -505,10 +485,10 @@ class CWordLauncher:
 
         log("=== C-Word Launcher uruchomiony ===")
         self.config = self.load_config()
-        self.detected_games: list[str] = []
-        self.detected_zips: list[str] = []
-        self.github_assets: dict[str, dict] = {}
-        self.zip_display_map: dict[str, str] = {}
+        self.detected_games = []
+        self.detected_zips = []
+        self.github_assets = {}
+        self.zip_display_map = {}
         self.close_after_launch = tk.BooleanVar(value=bool(self.config.get("close_after_launch", False)))
         self.busy = False
 
@@ -519,7 +499,7 @@ class CWordLauncher:
         self.update_ui_state()
         log(f"Launcher uruchomiony: dir={LAUNCHER_DIR}")
 
-    def load_config(self) -> dict:
+    def load_config(self):
         default_cfg = {
             "game_folder": "",
             "mod_file": "",
@@ -538,7 +518,7 @@ class CWordLauncher:
                 pass
         return default_cfg
 
-    def save_config(self) -> None:
+    def save_config(self):
         try:
             self.config["close_after_launch"] = bool(self.close_after_launch.get())
             with open(CONFIG_FILE, "w", encoding="utf-8") as f:
@@ -546,7 +526,7 @@ class CWordLauncher:
         except OSError as e:
             log(f"Błąd zapisu configu: {e}")
 
-    def setup_ui(self) -> None:
+    def setup_ui(self):
         style = ttk.Style()
         try:
             style.theme_use("clam")
@@ -581,7 +561,6 @@ class CWordLauncher:
             bg=self.bg_color,
         ).pack(side=tk.LEFT)
 
-        # --- Sekcja 1: Gra ---
         game_section = tk.LabelFrame(
             self.main_frame,
             text="Gra",
@@ -624,7 +603,6 @@ class CWordLauncher:
         self._make_small_btn(game_row, "...", self.browse_game_folder).pack(side=tk.LEFT, padx=(0, 4))
         self._make_small_btn(game_row, "Wykryj", self.on_detect_clicked, accent=True).pack(side=tk.LEFT)
 
-        # --- Sekcja 2: Paczka modów ---
         mod_section = tk.LabelFrame(
             self.main_frame,
             text="Paczka modów",
@@ -667,7 +645,6 @@ class CWordLauncher:
         self._make_small_btn(mod_row, "Odśwież", self.refresh_all_mods).pack(side=tk.LEFT, padx=(0, 4))
         self._make_small_btn(mod_row, "Pobierz z GitHub", self.download_from_github, accent=True).pack(side=tk.LEFT)
 
-        # --- Sekcja 3: Folder docelowy ---
         dest_section = tk.LabelFrame(
             self.main_frame,
             text="Folder docelowy",
@@ -710,7 +687,6 @@ class CWordLauncher:
         self._make_small_btn(dest_row, "...", self.browse_modded_folder).pack(side=tk.LEFT, padx=(0, 4))
         self._make_small_btn(dest_row, "Otwórz", self.open_modded_folder).pack(side=tk.LEFT)
 
-        # --- Status + Progress ---
         self.status_var = tk.StringVar(value="Czego chcesz?")
         self.status_label = tk.Label(
             self.main_frame,
@@ -738,7 +714,6 @@ class CWordLauncher:
         )
         self.progress_label.pack(pady=(3, 0))
 
-        # --- Przyciski główne ---
         buttons_frame = tk.Frame(self.main_frame, bg=self.bg_color)
         buttons_frame.pack(pady=(10, 8))
 
@@ -812,7 +787,7 @@ class CWordLauncher:
             bg=self.bg_color,
         ).place(relx=1.0, rely=1.0, anchor=tk.SE, x=-10, y=-10)
 
-    def _make_small_btn(self, parent, text: str, command, accent: bool = False) -> tk.Button:
+    def _make_small_btn(self, parent, text, command, accent=False):
         bg = self.accent_color if accent else self.button_color
         fg = self.bg_color if accent else self.fg_color
         return tk.Button(
@@ -830,7 +805,7 @@ class CWordLauncher:
             cursor="hand2",
         )
 
-    def detect_among_us(self, silent: bool = False) -> None:
+    def detect_among_us(self, silent=False):
         self.detected_games = detect_among_us_installations()
         self.game_folder_combo["values"] = self.detected_games
 
@@ -846,21 +821,21 @@ class CWordLauncher:
         elif not silent:
             messagebox.showinfo("Nie znaleziono", "Nie znalazłem gry, wskaż folder ręcznie, ślepy jesteś?")
 
-    def on_detect_clicked(self) -> None:
+    def on_detect_clicked(self):
         self.detect_among_us(silent=False)
         if len(self.detected_games) == 1:
             self.status_var.set(f"Znalazłem grę: {self.detected_games[0]}")
         elif len(self.detected_games) > 1:
             self.status_var.set(f"Znaleziono {len(self.detected_games)} instalacje: wybierz z listy")
 
-    def on_game_folder_changed(self, event=None) -> None:
+    def on_game_folder_changed(self, event=None):
         self.config["game_folder"] = self.game_folder_var.get().strip()
         self.save_config()
 
-    def fetch_github_mods(self) -> None:
+    def fetch_github_mods(self):
         threading.Thread(target=self._fetch_github_mods_thread, daemon=True).start()
 
-    def _fetch_github_mods_thread(self) -> None:
+    def _fetch_github_mods_thread(self):
         try:
             ctx = ssl.create_default_context()
             url = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
@@ -877,16 +852,16 @@ class CWordLauncher:
         except Exception as e:
             log(f"GitHub release check info: {e}")
 
-    def refresh_all_mods(self) -> None:
+    def refresh_all_mods(self):
         self.refresh_zips(silent=False)
         self.fetch_github_mods()
 
-    def refresh_zips(self, silent: bool = False) -> None:
+    def refresh_zips(self, silent=False):
         self.detected_zips = detect_local_zips(LAUNCHER_DIR)
         self.zip_display_map.clear()
 
-        display_values: list[str] = []
-        local_basenames: set[str] = set()
+        display_values = []
+        local_basenames = set()
         for zp in self.detected_zips:
             name = os.path.basename(zp)
             local_basenames.add(name)
@@ -937,21 +912,21 @@ class CWordLauncher:
             if not silent:
                 self.status_var.set("Brak paczek .zip obok .exe :<")
 
-    def on_zip_selected(self, event=None) -> None:
+    def on_zip_selected(self, event=None):
         lbl = self.zip_display_var.get()
         val = self.zip_display_map.get(lbl, "")
         if val:
             self.config["mod_file"] = val
             self.save_config()
 
-    def browse_game_folder(self) -> None:
+    def browse_game_folder(self):
         folder = filedialog.askdirectory(title="Wybierz folder gry Among Us")
         if folder:
             self.game_folder_var.set(os.path.normpath(folder))
             self.on_game_folder_changed()
             log(f"Ręcznie wybrany folder gry: {folder}")
 
-    def browse_zip_file(self) -> None:
+    def browse_zip_file(self):
         file_path = filedialog.askopenfilename(
             title="Wybierz paczkę modów (.zip)",
             initialdir=LAUNCHER_DIR,
@@ -963,25 +938,25 @@ class CWordLauncher:
             self.refresh_zips(silent=True)
             log(f"Ręcznie wybrana paczka: {file_path}")
 
-    def browse_modded_folder(self) -> None:
+    def browse_modded_folder(self):
         folder = filedialog.askdirectory(title="Wybierz folder dla zmodyfikowanej gry")
         if folder:
             self.modded_folder_var.set(os.path.normpath(folder))
             self.on_modded_folder_changed()
 
-    def on_modded_folder_changed(self, event=None) -> None:
+    def on_modded_folder_changed(self, event=None):
         self.config["modded_folder"] = self.modded_folder_var.get().strip()
         self.save_config()
         self.update_ui_state()
 
-    def open_modded_folder(self) -> None:
+    def open_modded_folder(self):
         folder = self.modded_folder_var.get().strip()
         if folder and os.path.isdir(folder):
             os.startfile(folder)
         else:
             messagebox.showinfo("Brak folderu", "Ten folder jeszcze nie istnieje!")
 
-    def update_ui_state(self) -> None:
+    def update_ui_state(self):
         modded_folder = self.modded_folder_var.get().strip()
         has_modded = is_valid_game_folder(modded_folder) and os.path.isdir(os.path.join(modded_folder, "BepInEx"))
         installed_flag = bool(self.config.get("installed", False)) and has_modded
@@ -997,31 +972,30 @@ class CWordLauncher:
                 self.status_var.set("Nima modow :<")
                 self.status_label.config(fg=self.fg_color)
 
-    def show_progress(self, value: int = 0, text: str = "") -> None:
+    def show_progress(self, value=0, text=""):
         if not self.progress_frame.winfo_ismapped():
             self.progress_frame.pack(fill=tk.X, pady=(0, 6), before=self.install_btn.master)
         self.progress["value"] = value
         self.progress_label.config(text=text)
 
-    def hide_progress(self) -> None:
+    def hide_progress(self):
         if self.progress_frame.winfo_ismapped():
             self.progress_frame.pack_forget()
         self.progress["value"] = 0
         self.progress_label.config(text="")
 
-    def set_busy(self, is_busy: bool) -> None:
+    def set_busy(self, is_busy):
         self.busy = is_busy
         state = tk.DISABLED if is_busy else tk.NORMAL
         self.install_btn.config(state=state)
         self.bepinex_btn.config(state=state)
         self.launch_btn.config(state=state)
 
-    def download_from_github(self) -> None:
+    def download_from_github(self):
         mod_file = self.config.get("mod_file", "")
         if not mod_file.startswith("github://"):
             if self.github_assets:
-                first_name = next(iter(self.github_assets))
-                mod_name = first_name
+                mod_name = next(iter(self.github_assets))
             else:
                 messagebox.showerror("Brak", "Brak paczek .zip w najnowszym release na GitHubie")
                 return
@@ -1039,7 +1013,7 @@ class CWordLauncher:
         self.show_progress(0, f"Pobieranie {mod_name}...")
         threading.Thread(target=self._download_github_thread, args=(asset,), daemon=True).start()
 
-    def _download_github_thread(self, asset: dict) -> None:
+    def _download_github_thread(self, asset):
         try:
             mod_name = asset["name"]
             save_path = os.path.join(LAUNCHER_DIR, mod_name)
@@ -1058,7 +1032,7 @@ class CWordLauncher:
             log(f"Błąd pobierania z GitHub: {tb}")
             self.root.after(0, lambda e=str(exc): self._action_failed(f"Nie udało się pobrać:\n{e}"))
 
-    def _download_done(self, mod_name: str) -> None:
+    def _download_done(self, mod_name):
         self.set_busy(False)
         self.hide_progress()
         self.refresh_zips(silent=True)
@@ -1066,7 +1040,7 @@ class CWordLauncher:
         self.status_label.config(fg=self.success_color)
         messagebox.showinfo("Sukces", "Paczka pobrana i gotowa do instalacji")
 
-    def _confirm_destination_if_needed(self, modded_folder: str) -> bool:
+    def _confirm_destination_if_needed(self, modded_folder):
         if os.path.isdir(modded_folder):
             existing = os.listdir(modded_folder)
             looks_like_game = os.path.isfile(os.path.join(modded_folder, "Among Us.exe"))
@@ -1077,7 +1051,7 @@ class CWordLauncher:
                 )
         return True
 
-    def install_mods(self) -> None:
+    def install_mods(self):
         game_folder = self.game_folder_var.get().strip()
         mod_file = self.config.get("mod_file", "").strip()
         modded_folder = self.modded_folder_var.get().strip()
@@ -1114,9 +1088,9 @@ class CWordLauncher:
             daemon=True,
         ).start()
 
-    def _install_mods_thread(self, game_folder: str, mod_file: str, modded_folder: str) -> None:
+    def _install_mods_thread(self, game_folder, mod_file, modded_folder):
         try:
-            def on_progress(pct: int, msg: str) -> None:
+            def on_progress(pct, msg):
                 self.root.after(0, lambda v=pct, m=msg: self.show_progress(v, m))
 
             actual_zip = mod_file
@@ -1149,7 +1123,7 @@ class CWordLauncher:
             log(f"Błąd instalacji: {tb}")
             self.root.after(0, lambda e=str(exc): self._action_failed(f"Coś się spierdoliło: {e}"))
 
-    def install_bepinex(self) -> None:
+    def install_bepinex(self):
         game_folder = self.game_folder_var.get().strip()
         modded_folder = self.modded_folder_var.get().strip()
 
@@ -1177,9 +1151,9 @@ class CWordLauncher:
             daemon=True,
         ).start()
 
-    def _install_bepinex_thread(self, game_folder: str, modded_folder: str) -> None:
+    def _install_bepinex_thread(self, game_folder, modded_folder):
         try:
-            def on_progress(pct: int, msg: str) -> None:
+            def on_progress(pct, msg):
                 self.root.after(0, lambda v=pct, m=msg: self.show_progress(v, m))
 
             stats = install_clean_bepinex(game_folder, modded_folder, progress_cb=on_progress)
@@ -1195,7 +1169,7 @@ class CWordLauncher:
             log(f"Błąd instalacji BepInEx: {tb}")
             self.root.after(0, lambda e=str(exc): self._action_failed(f"BepInEx się wywalił: {e}"))
 
-    def _install_done(self) -> None:
+    def _install_done(self):
         self.set_busy(False)
         self.hide_progress()
         self.refresh_zips(silent=True)
@@ -1204,7 +1178,7 @@ class CWordLauncher:
         self.status_label.config(fg=self.success_color)
         messagebox.showinfo("Sukces", "Mody zainstalowane, dawaj synek")
 
-    def _bepinex_done(self, filename: str) -> None:
+    def _bepinex_done(self, filename):
         self.set_busy(False)
         self.hide_progress()
         self.update_ui_state()
@@ -1212,14 +1186,14 @@ class CWordLauncher:
         self.status_label.config(fg=self.success_color)
         messagebox.showinfo("Sukces", f"Zainstalowano BepInEx:\n{filename}")
 
-    def _action_failed(self, msg: str) -> None:
+    def _action_failed(self, msg):
         self.set_busy(False)
         self.hide_progress()
         self.status_var.set("Coś się spierdoliło, kurczaczki pieczone!")
         self.status_label.config(fg=self.error_color)
         messagebox.showerror("Ej no", msg)
 
-    def launch_game(self) -> None:
+    def launch_game(self):
         modded_folder = self.modded_folder_var.get().strip()
         if not modded_folder or not os.path.isdir(modded_folder):
             messagebox.showerror("Ej no", "Gdzie folder z modami?")
